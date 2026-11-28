@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>美股餘額</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="美股餘額">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root {
+  --bg: #f4f5f7; --card: #ffffff; --text: #14171c; --muted: #6b7280; --line: #e5e7eb;
+  --accent: #2563eb; --red: #d92d20; --green: #12924f; --up: var(--red); --down: var(--green);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d1117; --card: #171c24; --text: #eef1f5; --muted: #8b95a5; --line: #262d38;
+          --accent: #5b9dff; --red: #ff5a4f; --green: #2fce7c; }
+}
+:root.us-colors { --up: var(--green); --down: var(--red); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "PingFang TC", "Helvetica Neue", sans-serif;
+  padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 96px);
+  max-width: 560px; margin: 0 auto; min-height: 100vh;
+}
+.num { font-variant-numeric: tabular-nums; }
+.up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--muted); }
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+header h1 { font-size: 20px; margin: 0; }
+.icon-btn { background: none; border: 0; color: var(--muted); font-size: 22px; padding: 6px 8px; cursor: pointer; }
+.card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+.label { color: var(--muted); font-size: 13px; }
+.total { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; margin: 2px 0 0; }
+.sub { color: var(--muted); font-size: 15px; margin-bottom: 14px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.grid .v { font-size: 17px; font-weight: 600; }
+.grid .s { font-size: 13px; }
+.status { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 12px; margin: 0 4px 10px; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); margin-right: 5px; vertical-align: 1px; }
+.dot.live { background: #22c55e; } .dot.err { background: #ef4444; }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.holding { cursor: pointer; }
+.holding .sym { font-size: 18px; font-weight: 700; }
+.holding .name { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; }
+.holding .price { font-size: 18px; font-weight: 600; text-align: right; }
+.holding .chg { font-size: 13px; text-align: right; }
+.holding hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+.holding .k { color: var(--muted); font-size: 12px; }
+.holding .cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px 8px; }
+.holding .cols div:nth-child(3n) { text-align: right; }
+.holding .cols div:nth-child(3n+2) { text-align: center; }
+.holding .cols .v { font-size: 14px; font-weight: 600; }
+.badge { font-size: 10px; border: 1px solid var(--line); color: var(--muted); border-radius: 4px; padding: 0 4px; margin-left: 6px; vertical-align: 2px; font-weight: 400; }
+.empty { text-align: center; color: var(--muted); padding: 36px 16px; }
+.fab {
+  position: fixed; right: max(20px, calc(50% - 260px)); bottom: calc(env(safe-area-inset-bottom) + 24px);
+  width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--accent); color: #fff;
+  font-size: 32px; line-height: 1; box-shadow: 0 6px 18px rgba(0,0,0,.3); cursor: pointer;
+}
+dialog {
+  border: 0; border-radius: 20px; background: var(--card); color: var(--text);
+  width: min(92vw, 440px); padding: 20px; max-height: 86vh; overflow: auto;
+}
+dialog::backdrop { background: rgba(0,0,0,.5); }
+dialog h2 { margin: 0 0 14px; font-size: 19px; }
+.field { margin-bottom: 14px; }
+.field label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 5px; }
+input[type=text], textarea {
+  width: 100%; font: inherit; font-size: 17px; padding: 11px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text);
+}
+textarea { font-size: 13px; font-family: ui-monospace, Menlo, monospace; min-height: 110px; }
+.btns { display: flex; gap: 10px; margin-top: 6px; }
+.btn { flex: 1; font: inherit; font-weight: 600; padding: 12px; border-radius: 12px; border: 0; cursor: pointer;
+       background: var(--line); color: var(--text); }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.danger { background: none; color: var(--red); flex: 0 0 auto; }
+.msg { color: var(--red); font-size: 13px; min-height: 18px; margin-bottom: 6px; }
+.hint { color: var(--muted); font-size: 12px; margin-top: 5px; }
+.toggle { display: flex; justify-content: space-between; align-items: center; padding: 6px 0 14px; }
+.toggle input { width: 22px; height: 22px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>美股餘額</h1>
+  <div>
+    <button class="icon-btn" id="btnRefresh" aria-label="重新整理">↻</button>
+    <button class="icon-btn" id="btnSettings" aria-label="設定">⚙︎</button>
+  </div>
+</header>
+
+<section class="card">
+  <div class="label">總資產（美元）</div>
+  <div class="total num" id="tTotal">—</div>
+  <div class="sub num" id="tTwd">—</div>
+  <div class="grid">
+    <div><div class="label">股票市值</div><div class="v num" id="tMv">—</div></div>
+    <div id="cashTile" style="cursor:pointer"><div class="label">現金 <span style="color:var(--accent)">✎ 編輯</span></div><div class="v num" id="tCash">—</div></div>
+    <div><div class="label">總損益</div><div class="v num" id="tPl">—</div><div class="s num" id="tPlSub">&nbsp;</div></div>
+    <div><div class="label">今日損益</div><div class="v num" id="tDay">—</div><div class="s num" id="tDaySub">&nbsp;</div></div>
+  </div>
+</section>
+
+<div class="status">
+  <span><span class="dot" id="dot"></span><span id="stText">尚未更新</span></span>
+  <span class="num" id="stFx"></span>
+</div>
+
+<div id="list"></div>
+
+<button class="fab" id="btnAdd" aria-label="新增持股">+</button>
+
+<dialog id="dlgEdit">
+  <h2 id="editTitle">新增持股</h2>
+  <div class="field"><label for="fSym">股票代號</label>
+    <input type="text" id="fSym" placeholder="例如 AAPL、VOO、BRK.B" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+  <div class="field"><label for="fShares">股數</label>
+    <input type="text" id="fShares" inputmode="decimal" placeholder="例如 10 或 2.5"></div>
+  <div class="field"><label for="fCost">每股平均成本（美元）</label>
+    <input type="text" id="fCost" inputmode="decimal" placeholder="例如 185.30">
+    <div class="hint">就是券商 app 裡顯示的「均價」。</div></div>
+  <div class="msg" id="editMsg"></div>
+  <div class="btns">
+    <button class="btn danger" id="btnDelete">刪除</button>
+    <button class="btn" id="btnCancel">取消</button>
+    <button class="btn primary" id="btnSave">儲存</button>
+  </div>
+</dialog>
+
+<dialog id="dlgCash">
+  <h2>現金餘額</h2>
+  <div class="field"><label for="fCash">帳戶裡的美元現金</label>
+    <input type="text" id="fCash" inputmode="decimal" placeholder="例如 1500.50">
+    <div class="hint">會加進總資產，不影響損益計算。</div></div>
+  <div class="msg" id="cashMsg"></div>
+  <div class="btns">
+    <button class="btn" id="btnCashCancel">取消</button>
+    <button class="btn primary" id="btnCashSave">儲存</button>
+  </div>
+</dialog>
+
+<dialog id="dlgSettings">
+  <h2>設定</h2>
+  <label class="toggle"><span>使用盤前／盤後價格</span><input type="checkbox" id="fExt"></label>
+  <label class="toggle"><span>美式配色（綠漲紅跌）</span><input type="checkbox" id="fUs"></label>
+  <div class="field"><label for="fBackup">備份／還原（複製這段文字存起來；貼上後按「還原」）</label>
+    <textarea id="fBackup" spellcheck="false"></textarea></div>
+  <div class="msg" id="setMsg"></div>
+  <div class="btns">
+    <button class="btn" id="btnRestore">還原</button>
+    <button class="btn primary" id="btnSetDone">完成</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+const KEY = 'stock-balance-v1';
+const QKEY = 'stock-balance-quotes-v1';
+const FX_SYMBOL = 'TWD=';
+const REFRESH_MS = 10000;
+const $ = id => document.getElementById(id);
+
+// ---------- 資料（只存在這台裝置） ----------
+let state = { holdings: [], cash: 0, useExt: true, usColors: false };
+let quotes = {};      // symbol -> { price, prevClose, dayChange, name, status }
+let fx = null;        // 1 USD = fx TWD
+let lastOk = 0, lastErr = '';
+
+function load() {
+  try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  try {
+    const c = JSON.parse(localStorage.getItem(QKEY));
+    if (c) { quotes = c.quotes || {}; fx = c.fx || null; lastOk = c.t || 0; }
+  } catch (e) {}
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+// ---------- 格式 ----------
+const toNum = s => { const n = parseFloat(String(s == null ? '' : s).replace(/[,$%\s]/g, '')); return isFinite(n) ? n : NaN; };
+const usd = (n, d = 2) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const signed = (n, d = 2) => (n > 0 ? '+' : n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n * 100).toFixed(2) + '%';
+const twd = n => 'NT$' + Math.round(n).toLocaleString('en-US');
+const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
+const sharesFmt = n => n.toLocaleString('en-US', { maximumFractionDigits: 6 });
+const STATUS = { REG_MKT: '盤中', PRE_MKT: '盤前', POST_MKT: '盤後', CLOSED: '休市' };
+
+// ---------- 抓報價 ----------
+async function fetchQuotes(symbols) {
+  const list = [...new Set(symbols)];
+  const url = 'https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols='
+    + encodeURIComponent(list.join('|'))
+    + '&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json';
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  let arr = data && data.FormattedQuoteResult && data.FormattedQuoteResult.FormattedQuote;
+  if (!arr) throw new Error('回應格式不符');
+  if (!Array.isArray(arr)) arr = [arr];
+  const out = {};
+  for (const q of arr) {
+    if (!q || String(q.code) !== '0') continue;
+    const last = toNum(q.last), prev = toNum(q.previous_day_closing);
+    if (isNaN(last)) continue;
+    const ext = q.ExtendedMktQuote, extLast = ext ? toNum(ext.last) : NaN;
+    const st = q.curmktstatus || '';
+    const o = { name: q.name || '', status: st, regPrice: last, extPrice: null, extBase: null, prevClose: isNaN(prev) ? last : prev };
+    if (!isNaN(extLast) && (st === 'PRE_MKT' || st === 'POST_MKT')) {
+      o.extPrice = extLast;
+      // 盤前：last 是昨天收盤價，所以今日漲跌 = 盤前價 − last；盤後：今日漲跌 = 盤後價 − 前一日收盤
+      o.extBase = st === 'PRE_MKT' ? last : o.prevClose;
+    }
+    out[String(q.symbol).toUpperCase()] = o;
+  }
+  return out;
+}
+
+function view(sym) {           // 依設定決定要用哪個價格
+  const q = quotes[sym];
+  if (!q) return null;
+  if (state.useExt && q.extPrice != null) return { price: q.extPrice, dayChange: q.extPrice - q.extBase, base: q.extBase, name: q.name, status: q.status, ext: true };
+  return { price: q.regPrice, dayChange: q.regPrice - q.prevClose, base: q.prevClose, name: q.name, status: q.status, ext: false };
+}
+
+let busy = false;
+async function refresh() {
+  if (busy) return;
+  busy = true;
+  try {
+    const got = await fetchQuotes([...state.holdings.map(h => h.symbol), FX_SYMBOL]);
+    if (got[FX_SYMBOL]) { fx = got[FX_SYMBOL].regPrice; delete got[FX_SYMBOL]; }
+    Object.assign(quotes, got);
+    lastOk = Date.now(); lastErr = '';
+    try { localStorage.setItem(QKEY, JSON.stringify({ quotes, fx, t: lastOk })); } catch (e) {}
+  } catch (e) {
+    lastErr = navigator.onLine === false ? '沒有網路' : '抓不到報價';
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+// ---------- 畫面 ----------
+function setVal(id, text, c) { const el = $(id); el.textContent = text; el.className = el.className.replace(/\b(up|down|flat)\b/g, '').trim() + (c ? ' ' + c : ''); }
+
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function render() {
+  document.documentElement.classList.toggle('us-colors', !!state.usColors);
+  let mv = 0, cost = 0, day = 0, dayBase = 0, missing = 0, anyStatus = '';
+  const list = $('list');
+  list.textContent = '';
+
+  if (!state.holdings.length) {
+    list.appendChild(el('div', 'empty', '還沒有持股。按右下角的 + 新增第一檔。'));
+  }
+
+  state.holdings.forEach((h, i) => {
+    const v = view(h.symbol);
+    const hCost = h.shares * h.cost;
+    cost += hCost;
+    const card = el('section', 'card holding');
+    card.addEventListener('click', () => openEdit(i));
+
+    const top = el('div', 'row');
+    const left = el('div');
+    const sym = el('div', 'sym', h.symbol);
+    if (v && v.ext) sym.appendChild(el('span', 'badge', STATUS[v.status] || '延長'));
+    left.appendChild(sym);
+    left.appendChild(el('div', 'name', v ? v.name : '等待報價…'));
+    const right = el('div');
+    top.appendChild(left); top.appendChild(right);
+    card.appendChild(top);
+
+    const cols = el('div', 'cols');
+    const cell = (k, val, c) => { const d = el('div'); d.appendChild(el('div', 'k', k)); d.appendChild(el('div', 'v num' + (c ? ' ' + c : ''), val)); cols.appendChild(d); };
+
+    if (v) {
+      const hMv = h.shares * v.price, pl = hMv - hCost;
+      mv += hMv; day += h.shares * v.dayChange; dayBase += h.shares * v.base;
+      anyStatus = anyStatus || v.status;
+      right.appendChild(el('div', 'price num', usd(v.price)));
+      right.appendChild(el('div', 'chg num ' + cls(v.dayChange), signed(v.dayChange) + '（' + pct(v.base ? v.dayChange / v.base : 0) + '）'));
+      card.appendChild(el('hr'));
+      cell('股數', sharesFmt(h.shares));
+      cell('均價', usd(h.cost));
+      cell('市值', usd(hMv));
+      cell('成本', usd(hCost));
+      cell('損益', signed(pl), cls(pl));
+      cell('報酬率', hCost ? pct(pl / hCost) : '—', cls(pl));
+    } else {
+      missing++;
+      mv += hCost;               // 還沒有報價時先用成本估，避免總額忽大忽小
+      right.appendChild(el('div', 'price num flat', '—'));
+      card.appendChild(el('hr'));
+      cell('股數', sharesFmt(h.shares));
+      cell('均價', usd(h.cost));
+      cell('成本', usd(hCost));
+    }
+    card.appendChild(cols);
+    list.appendChild(card);
+  });
+
+  const cash = state.cash || 0, total = mv + cash, pl = mv - cost;
+  setVal('tTotal', usd(total));
+  setVal('tTwd', fx ? '≈ ' + twd(total * fx) : '匯率讀取中…');
+  setVal('tMv', usd(mv));
+  setVal('tCash', usd(cash));
+  setVal('tPl', signed(pl), cls(pl));
+  setVal('tPlSub', (cost ? pct(pl / cost) : '—') + (fx ? '　' + (pl < 0 ? '−' : pl > 0 ? '+' : '') + twd(Math.abs(pl) * fx) : ''), cls(pl));
+  setVal('tDay', signed(day), cls(day));
+  setVal('tDaySub', dayBase ? pct(day / dayBase) : '—', cls(day));
+
+  const dot = $('dot');
+  dot.className = 'dot' + (lastErr ? ' err' : lastOk ? ' live' : '');
+  const t = lastOk ? new Date(lastOk).toLocaleTimeString('zh-TW', { hour12: false }) : '';
+  let s = lastErr ? lastErr + (t ? '（上次更新 ' + t + '）' : '') : t ? (STATUS[anyStatus] ? STATUS[anyStatus] + '・' : '') + '更新於 ' + t : '尚未更新';
+  if (missing && !lastErr && lastOk) s += '・' + missing + ' 檔沒有報價';
+  $('stText').textContent = s;
+  $('stFx').textContent = fx ? 'USD/TWD ' + fx.toFixed(3) : '';
+}
+
+// ---------- 新增／編輯持股 ----------
+let editing = -1;
+function openEdit(i) {
+  editing = i;
+  const h = i >= 0 ? state.holdings[i] : null;
+  $('editTitle').textContent = h ? '編輯持股' : '新增持股';
+  $('fSym').value = h ? h.symbol : '';
+  $('fSym').disabled = !!h;
+  $('fShares').value = h ? h.shares : '';
+  $('fCost').value = h ? h.cost : '';
+  $('btnDelete').style.display = h ? '' : 'none';
+  $('editMsg').textContent = '';
+  $('dlgEdit').showModal();
+}
+
+async function saveEdit() {
+  const msg = $('editMsg');
+  const symbol = $('fSym').value.trim().toUpperCase();
+  const shares = toNum($('fShares').value), cost = toNum($('fCost').value);
+  if (!/^[A-Z0-9.\-]{1,10}$/.test(symbol)) { msg.textContent = '請輸入股票代號，例如 AAPL。'; return; }
+  if (!(shares > 0)) { msg.textContent = '股數要大於 0。'; return; }
+  if (!(cost >= 0)) { msg.textContent = '請輸入每股平均成本。'; return; }
+  if (editing < 0) {
+    if (state.holdings.some(h => h.symbol === symbol)) { msg.textContent = symbol + ' 已經在清單裡，請直接點它修改。'; return; }
+    msg.textContent = '查詢代號中…';
+    $('btnSave').disabled = true;
+    try {
+      const got = await fetchQuotes([symbol]);
+      if (!got[symbol]) { msg.textContent = '找不到「' + symbol + '」，請確認代號。'; return; }
+      Object.assign(quotes, got);
+    } catch (e) {
+      msg.textContent = '現在連不上報價來源，請稍後再試。'; return;
+    } finally { $('btnSave').disabled = false; }
+    state.holdings.push({ symbol, shares, cost });
+  } else {
+    Object.assign(state.holdings[editing], { shares, cost });
+  }
+  save(); $('dlgEdit').close(); render(); refresh();
+}
+
+function deleteEdit() {
+  if (editing < 0) return;
+  const btn = $('btnDelete');
+  if (btn.dataset.armed !== '1') {           // 按兩次才刪，避免誤觸
+    btn.dataset.armed = '1'; btn.textContent = '再按一次確認刪除';
+    setTimeout(() => { btn.dataset.armed = ''; btn.textContent = '刪除'; }, 3000);
+    return;
+  }
+  btn.dataset.armed = ''; btn.textContent = '刪除';
+  state.holdings.splice(editing, 1);
+  save(); $('dlgEdit').close(); render();
+}
+
+// ---------- 設定 ----------
+function openCash() {
+  $('fCash').value = state.cash || '';
+  $('cashMsg').textContent = '';
+  $('dlgCash').showModal();
+}
+function saveCash() {
+  const raw = $('fCash').value.trim(), c = raw === '' ? 0 : toNum(raw);
+  if (!(c >= 0)) { $('cashMsg').textContent = '請輸入 0 以上的金額。'; return; }
+  state.cash = c;
+  save(); $('dlgCash').close(); render();
+}
+
+function openSettings() {
+  $('fExt').checked = !!state.useExt;
+  $('fUs').checked = !!state.usColors;
+  $('fBackup').value = JSON.stringify({ holdings: state.holdings, cash: state.cash || 0 });
+  $('setMsg').textContent = '';
+  $('dlgSettings').showModal();
+}
+function applySettings() {
+  state.useExt = $('fExt').checked;
+  state.usColors = $('fUs').checked;
+  save(); render();
+}
+function restore() {
+  const msg = $('setMsg');
+  try {
+    const d = JSON.parse($('fBackup').value);
+    if (!d || !Array.isArray(d.holdings)) throw 0;
+    const hs = d.holdings.map(h => ({ symbol: String(h.symbol).trim().toUpperCase(), shares: toNum(h.shares), cost: toNum(h.cost) }));
+    if (hs.some(h => !/^[A-Z0-9.\-]{1,10}$/.test(h.symbol) || !(h.shares > 0) || !(h.cost >= 0))) throw 0;
+    state.holdings = hs;
+    state.cash = toNum(d.cash) || 0;
+    save(); render(); refresh();
+    msg.style.color = 'var(--muted)'; msg.textContent = '已還原 ' + hs.length + ' 檔持股。';
+  } catch (e) {
+    msg.style.color = ''; msg.textContent = '備份文字格式不對，沒有變更任何資料。';
+  }
+}
+
+// ---------- 事件 ----------
+$('btnAdd').addEventListener('click', () => openEdit(-1));
+$('btnSave').addEventListener('click', saveEdit);
+$('btnCancel').addEventListener('click', () => $('dlgEdit').close());
+$('btnDelete').addEventListener('click', deleteEdit);
+$('cashTile').addEventListener('click', openCash);
+$('btnCashSave').addEventListener('click', saveCash);
+$('btnCashCancel').addEventListener('click', () => $('dlgCash').close());
+$('btnRefresh').addEventListener('click', refresh);
+$('btnSettings').addEventListener('click', openSettings);
+$('btnSetDone').addEventListener('click', () => { applySettings(); $('dlgSettings').close(); });
+$('btnRestore').addEventListener('click', restore);
+$('fExt').addEventListener('change', applySettings);
+$('fUs').addEventListener('change', applySettings);
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+window.addEventListener('online', refresh);
+setInterval(() => { if (!document.hidden) refresh(); }, REFRESH_MS);
+
+load(); render(); refresh();
+})();
+</script>
+</body>
+</html>
