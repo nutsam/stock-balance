@@ -125,9 +125,9 @@ textarea { font-size: 13px; font-family: ui-monospace, Menlo, monospace; min-hei
     <input type="text" id="fSym" placeholder="例如 AAPL、VOO、BRK.B" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"></div>
   <div class="field"><label for="fShares">股數</label>
     <input type="text" id="fShares" inputmode="decimal" placeholder="例如 10 或 2.5"></div>
-  <div class="field"><label for="fCost">每股平均成本（美元）</label>
-    <input type="text" id="fCost" inputmode="decimal" placeholder="例如 185.30">
-    <div class="hint">就是券商 app 裡顯示的「均價」。</div></div>
+  <div class="field"><label for="fCost">總成本（美元）</label>
+    <input type="text" id="fCost" inputmode="decimal" placeholder="例如 1853.00">
+    <div class="hint">這檔股票總共花了多少錢，就是 Firstrade 的「TOTAL COST」。均價會自動算。</div></div>
   <div class="msg" id="editMsg"></div>
   <div class="btns">
     <button class="btn danger" id="btnDelete">刪除</button>
@@ -344,7 +344,7 @@ function openEdit(i) {
   $('fSym').value = h ? h.symbol : '';
   $('fSym').disabled = !!h;
   $('fShares').value = h ? h.shares : '';
-  $('fCost').value = h ? h.cost : '';
+  $('fCost').value = h ? +(h.shares * h.cost).toFixed(2) : '';
   $('btnDelete').style.display = h ? '' : 'none';
   $('editMsg').textContent = '';
   $('dlgEdit').showModal();
@@ -353,10 +353,11 @@ function openEdit(i) {
 async function saveEdit() {
   const msg = $('editMsg');
   const symbol = $('fSym').value.trim().toUpperCase();
-  const shares = toNum($('fShares').value), cost = toNum($('fCost').value);
+  const shares = toNum($('fShares').value), totalCost = toNum($('fCost').value);
   if (!/^[A-Z0-9.\-]{1,10}$/.test(symbol)) { msg.textContent = '請輸入股票代號，例如 AAPL。'; return; }
   if (!(shares > 0)) { msg.textContent = '股數要大於 0。'; return; }
-  if (!(cost >= 0)) { msg.textContent = '請輸入每股平均成本。'; return; }
+  if (!(totalCost >= 0)) { msg.textContent = '請輸入總成本。'; return; }
+  const cost = totalCost / shares;      // 內部仍存每股成本（保留完整小數），舊備份可以照用
   if (editing < 0) {
     if (state.holdings.some(h => h.symbol === symbol)) { msg.textContent = symbol + ' 已經在清單裡，請直接點它修改。'; return; }
     msg.textContent = '查詢代號中…';
